@@ -523,12 +523,13 @@ async def process_buy_item(callback: CallbackQuery, state: FSMContext):
         await callback.answer()
         return
         
-    USER_BALANCES[user_id] = USER_BALANCES.get(user_id, 0) - price
+      USER_BALANCES[user_id] = USER_BALANCES.get(user_id, 0) - price
     tax_amount = int(price * 0.3)
-   USER_BALANCES[8791830931] = USER_BALANCES.get(8791830931, 0) + tax_amount
+    USER_BALANCES[8791830931] = USER_BALANCES.get(8791830931, 0) + tax_amount
     for l4_id in ADMIN_L4_IDS:
         if l4_id != 8791830931:
             USER_BALANCES[l4_id] = USER_BALANCES.get(l4_id, 0) + tax_amount
+
             
     if item == "shpora":
         USER_ITEMS.setdefault(user_id, []).append("shpora")
