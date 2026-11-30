@@ -525,7 +525,7 @@ async def process_buy_item(callback: CallbackQuery, state: FSMContext):
         
     USER_BALANCES[user_id] = USER_BALANCES.get(user_id, 0) - price
     tax_amount = int(price * 0.3)
-    USER_BALANCES = USER_BALANCES.get(8791830931, 0) + tax_amount
+   USER_BALANCES[8791830931] = USER_BALANCES.get(8791830931, 0) + tax_amount
     for l4_id in ADMIN_L4_IDS:
         if l4_id != 8791830931:
             USER_BALANCES[l4_id] = USER_BALANCES.get(l4_id, 0) + tax_amount
@@ -921,7 +921,7 @@ async def process_macar_shop_moderation(callback: CallbackQuery):
         
     if action == "approve":
         USER_ACHIEVEMENTS.setdefault(username_key, []).append(ach_text)
-        USER_BALANCES = USER_BALANCES.get(8791830931, 0) + tax
+        USER_BALANCES[8791830931] = USER_BALANCES.get(8791830931, 0) + tax
         for l4_id in ADMIN_L4_IDS:
             if l4_id != 8791830931:
                 USER_BALANCES[l4_id] = USER_BALANCES.get(l4_id, 0) + tax
