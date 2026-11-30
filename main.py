@@ -511,31 +511,34 @@ async def process_open_shop(callback: CallbackQuery):
 async def process_buy_item(callback: CallbackQuery, state: FSMContext):
     user_id = callback.from_user.id
     item = callback.data.replace("buy_", "")
-    
+
     prices = {"shpora": 50, "antimut": 100, "customtag": 150, "detective": 200, "achievement_pack": 250}
     price = prices.get(item, 999)
-    
+
     if not isinstance(USER_BALANCES, dict):
         globals()["USER_BALANCES"] = {}
-        
+
     if USER_BALANCES.get(user_id, 0) < price:
         await callback.message.answer(f"❌ Тобі не вистачає Сімок! Потрібно: {price} 🪙.")
         await callback.answer()
         return
-        
-      USER_BALANCES[user_id] = USER_BALANCES.get(user_id, 0) - price
+
+    USER_BALANCES[user_id] = USER_BALANCES.get(user_id, 0) - price
     tax_amount = int(price * 0.3)
-    USER_BALANCES[8791830931] = USER_BALANCES.get(8791830931, 0) + tax_amount
+    USER_BALANCES = USER_BALANCES.get(8791830931, 0) + tax_amount
     for l4_id in ADMIN_L4_IDS:
         if l4_id != 8791830931:
             USER_BALANCES[l4_id] = USER_BALANCES.get(l4_id, 0) + tax_amount
 
-            
     if item == "shpora":
-        USER_ITEMS.setdefault(user_id, []).append("shpora")
+        if user_id not in USER_ITEMS:
+            USER_ITEMS[user_id] = []
+        USER_ITEMS[user_id].append("shpora")
         await callback.message.answer(f"🃏 **Купівля успішна!** Придбано Шпаргалку.\n💸 Адміністрації сплачено податок: **{tax_amount} Сімок**!")
     elif item == "antimut":
-        USER_ITEMS.setdefault(user_id, []).append("antimut")
+        if user_id not in USER_ITEMS:
+            USER_ITEMS[user_id] = []
+        USER_ITEMS[user_id].append("antimut")
         await callback.message.answer(f"🛡️ **Купівля успішна!** Придбано Анти-Мут.\n💸 Адміністрації сплачено податок: **{tax_amount} Сімок**!")
     elif item == "customtag":
         await callback.message.answer(f"🏷️ **Купівля успішна!** Сплачено податок {tax_amount} 🪙.\nВведіть текст вашого кастомного тегу (до 15 символів):")
@@ -560,8 +563,9 @@ async def process_buy_item(callback: CallbackQuery, state: FSMContext):
         await callback.message.answer("💸 **250 Сімок зарезервовано!**\n\n✍️ Тепер введіть текст досягнення (з емодзі), яке ви хочете отримати:")
         await state.set_state(BotStates.admin_input_achievement)
         await state.update_data(buyer_user_id=user_id, buyer_tax=tax_amount)
-        
+
     await callback.answer()
+
 
 @router.message(BotStates.waiting_for_custom_tag)
 async def process_save_custom_tag(message: Message, state: FSMContext):
