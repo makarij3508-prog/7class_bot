@@ -511,30 +511,31 @@ async def process_open_shop(callback: CallbackQuery):
 async def process_buy_item(callback: CallbackQuery, state: FSMContext):
     user_id = callback.from_user.id
     item = callback.data.replace("buy_", "")
-
+    
     prices = {"shpora": 50, "antimut": 100, "customtag": 150, "detective": 200, "achievement_pack": 250}
     price = prices.get(item, 999)
     
+    if not isinstance(USER_BALANCES, dict):
+        globals()["USER_BALANCES"] = {}
+        
     if USER_BALANCES.get(user_id, 0) < price:
         await callback.message.answer(f"❌ Тобі не вистачає Сімок! Потрібно: {price} 🪙.")
         await callback.answer()
         return
         
-    USER_BALANCES[user_id] -= price
+    USER_BALANCES[user_id] = USER_BALANCES.get(user_id, 0) - price
     tax_amount = int(price * 0.3)
-    USER_BALANCES[8791830931] = USER_BALANCES.get(8791830931, 0) + tax_amount
+    USER_BALANCES = USER_BALANCES.get(8791830931, 0) + tax_amount
     for l4_id in ADMIN_L4_IDS:
-        if l4_id != 8791830931: 
+        if l4_id != 8791830931:
             USER_BALANCES[l4_id] = USER_BALANCES.get(l4_id, 0) + tax_amount
-
+            
     if item == "shpora":
-        if user_id not in USER_ITEMS: USER_ITEMS[user_id] = []
-        USER_ITEMS[user_id].append("shpora")
-        await callback.message.answer(f"🃏 **Купівля успішна!** Придбано Шпаргалку.\n💸 Макару та Адмінам сплачено податок: **{tax_amount} Сімок**!")
+        USER_ITEMS.setdefault(user_id, []).append("shpora")
+        await callback.message.answer(f"🃏 **Купівля успішна!** Придбано Шпаргалку.\n💸 Адміністрації сплачено податок: **{tax_amount} Сімок**!")
     elif item == "antimut":
-        if user_id not in USER_ITEMS: USER_ITEMS[user_id] = []
-        USER_ITEMS[user_id].append("antimut")
-        await callback.message.answer(f"🛡️ **Купівля успішна!** Придбано Анти-Мут.\n💸 Макару та Адмінам сплачено податок: **{tax_amount} Сімок**!")
+        USER_ITEMS.setdefault(user_id, []).append("antimut")
+        await callback.message.answer(f"🛡️ **Купівля успішна!** Придбано Анти-Мут.\n💸 Адміністрації сплачено податок: **{tax_amount} Сімок**!")
     elif item == "customtag":
         await callback.message.answer(f"🏷️ **Купівля успішна!** Сплачено податок {tax_amount} 🪙.\nВведіть текст вашого кастомного тегу (до 15 символів):")
         await state.set_state(BotStates.waiting_for_custom_tag)
@@ -542,25 +543,23 @@ async def process_buy_item(callback: CallbackQuery, state: FSMContext):
         agent_name = "Макар"
         for username, u_name in USER_USERNAMES_TEXT.items():
             if USER_USERNAMES.get(username.lower(), 0) == CURRENT_SECRET_AGENT_ID:
-                agent_name = u_name; break
-        
-
+                agent_name = u_name
+                break
         first_letter = agent_name if agent_name else "М"
         half_index = len(RANDOM_NAMES) // 2
         is_in_first_half = agent_name in RANDOM_NAMES[:half_index] if agent_name in RANDOM_NAMES else True
         half_text = "у першій половині" if is_in_first_half else "у другій половині"
-        
         clues = [
-            f"🔍 **Звіт Детектива:** Реальне ім'я сьогоднішнього Шпигуна починається на букву **'{first_letter}'**!",
-            f"🔍 **Звіт Детектива:** Довжина імені сьогоднішнього Шпигуна становить **{len(agent_name)} символів(и)**!",
-            f"🔍 **Звіт Детектива:** Шпигун ховається {half_text} загального списку класу `RANDOM_NAMES`!"
+            f"🔍 **Звіт Детектива:** Ім'я сьогоднішнього Шпигуна починається на букву **'{first_letter}'**!",
+            f"🔍 **Звіт Детектива:** Довжина імені сьогоднішнього Шпигуна становить **{len(agent_name)} символів**!",
+            f"🔍 **Звіт Детектива:** Шпигун знаходиться {half_text} списку класу!"
         ]
-        selected_clue = random.choice(clues)
-        await callback.message.answer(f"🕵️‍♂️ **Детектива успішно найнято! Сплачено податок {tax_amount} 🪙.**\n\n{selected_clue}\n\n🤫 _Нікому не розповідай цей інсайд, вирахуй Шпигуна дня самостійно!_")
+        await callback.message.answer(f"🕵️‍♂️ **Детектива найнято! Сплачено податок {tax_amount} 🪙.**\n\n{random.choice(clues)}")
     elif item == "achievement_pack":
-        await callback.message.answer("💸 **250 Сімок зарезервовано!**\n\n✍️ Тепер введіть текст досягнення (з емодзі), яке ви хочете собі купити:")
+        await callback.message.answer("💸 **250 Сімок зарезервовано!**\n\n✍️ Тепер введіть текст досягнення (з емодзі), яке ви хочете отримати:")
         await state.set_state(BotStates.admin_input_achievement)
         await state.update_data(buyer_user_id=user_id, buyer_tax=tax_amount)
+        
     await callback.answer()
 
 @router.message(BotStates.waiting_for_custom_tag)
@@ -902,29 +901,45 @@ async def admin_save_new_achievement(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("buyach_"))
 async def process_macar_shop_moderation(callback: CallbackQuery):
-    if callback.from_user.id != 8791830931: return
-    await callback.answer()
+    if callback.from_user.id != 8791830931:
+        await callback.answer("⛔ Немає доступу!", show_alert=True)
+        return
+        
     raw_cmd = callback.data.replace("buyach_", "").split("_")
-    action, buyer_id, tax = raw_cmd, int(raw_cmd), int(raw_cmd)
+    action = raw_cmd
+    buyer_id = int(raw_cmd)
+    tax = int(raw_cmd)
+    
     ach_text = pending_achievs.get(buyer_id, "🏆 Нове досягнення") if "pending_achievs" in globals() else "🏆 Нове досягнення"
     username_key = ""
     for username, u_name in USER_USERNAMES_TEXT.items():
-        if USER_USERNAMES.get(username.lower(), 0) == buyer_id: username_key = u_name; break
-    if not username_key: username_key = USER_TELEGRAM_NAMES.get(buyer_id, "Учень")
+        if USER_USERNAMES.get(username.lower(), 0) == buyer_id:
+            username_key = u_name
+            break
+    if not username_key:
+        username_key = USER_TELEGRAM_NAMES.get(buyer_id, "Учень")
+        
     if action == "approve":
-        if username_key not in USER_ACHIEVEMENTS: USER_ACHIEVEMENTS[username_key] = []
-        USER_ACHIEVEMENTS[username_key].append(ach_text)
+        USER_ACHIEVEMENTS.setdefault(username_key, []).append(ach_text)
         USER_BALANCES = USER_BALANCES.get(8791830931, 0) + tax
         for l4_id in ADMIN_L4_IDS:
-            if l4_id != 8791830931: USER_BALANCES[l4_id] = USER_BALANCES.get(l4_id, 0) + tax
-        try: await bot.send_message(chat_id=buyer_id, text=f"🎉 **Макар схвалив твою покупку!** Медаль «{ach_text}» додана!")
-        except Exception: pass
-        await callback.message.edit_text(f"🟢 **Успішно схвалено!** Медаль видана {username_key}.\n💸 Нараховано податок: **+{tax} Сімок** 🪙!")
+            if l4_id != 8791830931:
+                USER_BALANCES[l4_id] = USER_BALANCES.get(l4_id, 0) + tax
+        try:
+            await bot.send_message(chat_id=buyer_id, text=f"🎉 **Адміністратор схвалив твою покупку!** Медаль «{ach_text}» додана у профіль!")
+        except Exception:
+            pass
+        await callback.message.edit_text(f"🟢 **Успішно схвалено!** Медаль видана учню {username_key}.\n💸 Нараховано податок: **+{tax} Сімок** 🪙!")
     elif action == "reject":
         USER_BALANCES[buyer_id] = USER_BALANCES.get(buyer_id, 0) + 250
-        try: await bot.send_message(chat_id=buyer_id, text="❌ **Макар відхилив запит!** 250 Сімок повернуто на твій баланс.")
-        except Exception: pass
-        await callback.message.edit_text(f"❌ **Ви відхилили запит.** 250 Сімок повернуто учню, податок скасовано.")
+        try:
+            await bot.send_message(chat_id=buyer_id, text="❌ **Запит на досягнення відхилено!** 250 Сімок повернуто на твій баланс.")
+        except Exception:
+            pass
+        await callback.message.edit_text("❌ **Запит відхилено.** 250 Сімок повернуто учню, податок скасовано.")
+        
+    await callback.answer()
+
 
 @router.message(F.text.startswith("/pay"))
 async def universal_pay_system_command(message: Message):
